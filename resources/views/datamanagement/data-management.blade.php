@@ -377,7 +377,7 @@
                         .then(list => {
                             let html = `<option value="">Pilih Kabupaten</option>`;
                             list.forEach(item => html +=
-                            `<option value="${item.id}">${item.nama}</option>`);
+                                `<option value="${item.id}">${item.nama}</option>`);
                             kabupatenSelect.innerHTML = html;
                             kabupatenSelect.value = data.kabupaten_id;
 
@@ -387,7 +387,7 @@
                         .then(list => {
                             let html = `<option value="">Pilih Kecamatan</option>`;
                             list.forEach(item => html +=
-                            `<option value="${item.id}">${item.nama}</option>`);
+                                `<option value="${item.id}">${item.nama}</option>`);
                             kecamatanSelect.innerHTML = html;
                             kecamatanSelect.value = data.kecamatan_id;
 
@@ -397,7 +397,7 @@
                         .then(list => {
                             let html = `<option value="">Pilih Desa</option>`;
                             list.forEach(item => html +=
-                            `<option value="${item.id}">${item.nama}</option>`);
+                                `<option value="${item.id}">${item.nama}</option>`);
                             desaSelect.innerHTML = html;
                             desaSelect.value = data.desa_id;
                         });
@@ -646,6 +646,7 @@
                     document.getElementById('komoditasField').value = data.komoditas_id;
                     document.getElementById('satuanField').value = data.satuan_id;
                     document.getElementById('provinsiSelect').value = data.provinsi_id;
+                    document.getElementById('jenis_bantuan').value = data.jenis_bantuan;
                     document.getElementById('targetField').value = data.target;
 
                     const direktoratField = document.getElementById('direktoratField');

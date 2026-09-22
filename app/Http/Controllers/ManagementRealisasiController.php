@@ -112,7 +112,7 @@ class ManagementRealisasiController extends Controller
 
     public function update(Request $request, Realisasi $realisasi)
     {
-        if (!(Auth::user()->role_id == 1 || Auth::user()->role_id == 2)) {
+        if (!(Auth::user()->role->name == 'Super Admin' || Auth::user()->role->name == 'Admin Direktorat')) {
             abort(403);
         }
         $data = $this->validated($request);
@@ -129,7 +129,7 @@ class ManagementRealisasiController extends Controller
 
     public function destroy(Realisasi $realisasi)
     {
-        if (!(Auth::user()->role_id == 1 || Auth::user()->role_id == 2)) {
+        if (!(Auth::user()->role->name == 'Super Admin' || Auth::user()->role->name == 'Admin Direktorat')) {
             abort(403);
         }
         $realisasi->delete();
@@ -178,7 +178,7 @@ class ManagementRealisasiController extends Controller
 
     private function resolveDirektoratId(Request $request): int
     {
-        if (Auth::user()->role_id == 1) {
+        if (Auth::user()->role->name == 'Super Admin') {
             $request->validate([
                 'direktorat_id' => 'required|exists:direktorats,id',
             ]);

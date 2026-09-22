@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\Target;
 
 class ManagementController extends Controller
 {
@@ -12,7 +13,7 @@ class ManagementController extends Controller
     }
 
     public function show(Target $target)
-{
-    return response()->json($target);
-}
+    {
+        return response()->json($target);
+    }
 }
