@@ -33,6 +33,7 @@ class KegiatanSeeder extends Seeder
             ['id' => 14, 'kode_kegiatan' => '5886', 'nama_kegiatan' => 'Peningkatan Produksi Buah dan Florikultura', 'kode_rincian_output' => '5886.RAI.014', 'nama_rincian_output' => 'Kawasan Salak', 'created_at' => now(), 'updated_at' => now()],
             ['id' => 15, 'kode_kegiatan' => '5886', 'nama_kegiatan' => 'Peningkatan Produksi Buah dan Florikultura', 'kode_rincian_output' => '5886.RAI.015', 'nama_rincian_output' => 'Kawasan Anggur', 'created_at' => now(), 'updated_at' => now()],
             ['id' => 16, 'kode_kegiatan' => '5886', 'nama_kegiatan' => 'Peningkatan Produksi Buah dan Florikultura', 'kode_rincian_output' => '5886.RAI.016', 'nama_rincian_output' => 'Kawasan Jeruk', 'created_at' => now(), 'updated_at' => now()],
+            ['id' => 17, 'kode_kegiatan' => '1771', 'nama_kegiatan' => 'Peningkatan Produksi Sayuran dan Tanaman Obat', 'kode_rincian_output' => '1771.RAI.019', 'nama_rincian_output' => 'Kawasan Sayuran Lainnya', 'created_at' => now(), 'updated_at' => now()],
         ];
 
         DB::table('kegiatans')->insert($kegiatan);

@@ -15,6 +15,7 @@ use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use Illuminate\Database\Eloquent\Builder;
 
 class RealisasiSheetExport implements FromQuery, WithHeadings, WithMapping, WithTitle, WithColumnWidths, WithColumnFormatting, WithEvents
 {
@@ -29,7 +30,7 @@ class RealisasiSheetExport implements FromQuery, WithHeadings, WithMapping, With
         $this->request = $request;
     }
 
-    public function query()
+    public function query(): Builder
     {
         $request = $this->request;
 
@@ -40,20 +41,21 @@ class RealisasiSheetExport implements FromQuery, WithHeadings, WithMapping, With
 
                 $q->where(function ($q2) use ($search) {
                     $q2->where('nama_kelompok', 'like', "%{$search}%")
-                       ->orWhereHas('kegiatan', fn ($q3) => $q3->where('nama_kegiatan', 'like', "%{$search}%"))
-                       ->orWhereHas('komoditas', fn ($q3) => $q3->where('nama', 'like', "%{$search}%"))
-                       ->orWhereHas('provinsi', fn ($q3) => $q3->where('nama', 'like', "%{$search}%"))
-                       ->orWhereHas('kabupaten', fn ($q3) => $q3->where('nama', 'like', "%{$search}%"));
+                        ->orWhereHas('kegiatan', fn($q3) => $q3->where('nama_kegiatan', 'like', "%{$search}%"))
+                        ->orWhereHas('komoditas', fn($q3) => $q3->where('nama', 'like', "%{$search}%"))
+                        ->orWhereHas('provinsi', fn($q3) => $q3->where('nama', 'like', "%{$search}%"))
+                        ->orWhereHas('kabupaten', fn($q3) => $q3->where('nama', 'like', "%{$search}%"));
                 });
             })
-            ->when($request->filled('tahun'), fn ($q) => $q->where('tahun', $request->tahun))
-            ->when($request->filled('kegiatan_id'), fn ($q) => $q->where('kegiatan_id', $request->kegiatan_id))
-            ->when($request->filled('komoditas_id'), fn ($q) => $q->where('komoditas_id', $request->komoditas_id))
-            ->when($request->filled('provinsi_id'), fn ($q) => $q->where('provinsi_id', $request->provinsi_id))
-            ->when($request->filled('kabupaten_id'), fn ($q) => $q->where('kabupaten_id', $request->kabupaten_id))
-            ->when($request->filled('kecamatan_id'), fn ($q) => $q->where('kecamatan_id', $request->kecamatan_id))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
-            ->when($request->filled('direktorat_id'), fn ($q) => $q->where('direktorat_id', $request->direktorat_id))
+            ->when($request->filled('tahun'), fn($q) => $q->where('tahun', $request->tahun))
+            ->when($request->filled('kegiatan_id'), fn($q) => $q->where('kegiatan_id', $request->kegiatan_id))
+            ->when($request->filled('komoditas_id'), fn($q) => $q->where('komoditas_id', $request->komoditas_id))
+            ->when($request->filled('provinsi_id'), fn($q) => $q->where('provinsi_id', $request->provinsi_id))
+            ->when($request->filled('kabupaten_id'), fn($q) => $q->where('kabupaten_id', $request->kabupaten_id))
+            ->when($request->filled('kecamatan_id'), fn($q) => $q->where('kecamatan_id', $request->kecamatan_id))
+            ->when($request->filled('status'), fn($q) => $q->where('status', $request->status))
+            ->when($request->filled('direktorat_id'), fn($q) => $q->where('direktorat_id', $request->direktorat_id))
+            ->when($request->filled('jenis_bantuan'), fn($q) => $q->where('jenis_bantuan', $request->jenis_bantuan))
             ->latest();
     }
 
@@ -74,6 +76,7 @@ class RealisasiSheetExport implements FromQuery, WithHeadings, WithMapping, With
             'Satuan',
             'Anggaran',
             'Status',
+            'Jenis Bantuan',
         ];
     }
 
@@ -96,6 +99,7 @@ class RealisasiSheetExport implements FromQuery, WithHeadings, WithMapping, With
             $item->satuan?->nama,
             $item->anggaran,
             $item->status,
+            $item->jenis_bantuan,
         ];
     }
 
@@ -121,6 +125,7 @@ class RealisasiSheetExport implements FromQuery, WithHeadings, WithMapping, With
             'L' => 15,
             'M' => 20,
             'N' => 18,
+            'O' => 20,
         ];
     }
 

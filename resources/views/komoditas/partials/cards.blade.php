@@ -35,7 +35,7 @@
                     </p>
 
                     <h2 class="mt-1 text-[44px] font-bold leading-none text-[#111]">
-                        {{ number_format($totalTarget, 0, ',', '.') }}
+                        {{ number_format($totalTarget, 2, ',', '.') }}
                     </h2>
 
                     <p class="mt-1 text-[18px] text-[#555]">
@@ -72,7 +72,7 @@
                     </p>
 
                     <h2 class="mt-1 text-[44px] font-bold leading-none text-[#111]">
-                        {{ number_format($totalRealisasi, 0, ',', '.') }}
+                        {{ number_format($totalRealisasi, 2, ',', '.') }}
                     </h2>
 
                     <p class="mt-1 text-[18px] text-[#555]">

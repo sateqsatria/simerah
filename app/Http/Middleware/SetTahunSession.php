@@ -6,13 +6,10 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-// day 9 progress, middleware tahun agar tahun tersimpan di session tidak hilang 
-// meskipun sudah ganti halaman
 
 class SetTahunSession
 {
     /**
-     * Handle an incoming request.
      *
      * @param  \Illuminate\Http\Request  $request
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
@@ -20,8 +17,10 @@ class SetTahunSession
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->has('tahun')) {
-            session(['tahun' => $request->tahun]);
+        if ($request->filled('tahun')) {
+            session(['tahun' => (string) $request->input('tahun')]);
+        } elseif (! session()->has('tahun') || session('tahun') === null) {
+            session(['tahun' => date('Y')]);
         }
 
         return $next($request);

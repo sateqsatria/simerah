@@ -26,14 +26,21 @@
                 @endif
             </h1>
 
+
             @if (request()->routeIs('dashboard'))
                 <span class="mt-1 text-[12px] font-medium text-[#6B7280]">
                     Last updated data:
+
                     <span class="font-semibold text-[#16B33A]">
-                        {{ $lastUpdatedData->updated_at->format('d M Y H:i') }}
+                        @if ($lastUpdatedData?->updated_at)
+                            {{ $lastUpdatedData->updated_at->timezone('Asia/Jakarta')->format('d M Y H:i') }} WIB
+                        @else
+                            Belum ada data
+                        @endif
                     </span>
                 </span>
             @endif
+
 
         </div>
 
@@ -108,27 +115,6 @@
                 </span>
 
             </a>
-
-
-
-            <!-- ========================= -->
-            <!-- Update Data -->
-            <!-- Jika kedepannya bakal dipake -->
-
-            <!--  <button
-                type="button"
-                class="flex h-11 items-center gap-2 rounded-xl bg-[#16B33A] px-5 text-white shadow-md transition hover:bg-[#139630]">
-
-                <img
-                    src="{{ asset('Icon-UpdateData.svg') }}"
-                    class="h-4 w-4"
-                    alt="Update">
-
-                <span class="text-sm font-semibold">
-                    Update Data
-                </span>
-
-            </button> -->
         @endif
 
     </div>

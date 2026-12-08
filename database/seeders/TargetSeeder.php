@@ -17,7 +17,7 @@ class TargetSeeder extends Seeder
         DB::table('targets')->truncate();
         Schema::enableForeignKeyConstraints();
 
-        $path = database_path('data/target.csv');
+        $path = database_path('data/Target_2026.csv');
         if (!file_exists($path)) {
             throw new RuntimeException("File data target tidak ditemukan pada path: {$path}");
         }

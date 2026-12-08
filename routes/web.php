@@ -12,6 +12,7 @@ use App\Http\Controllers\ManagementController;
 use App\Http\Controllers\ManagementTargetController;
 use App\Http\Controllers\ManagementRealisasiController;
 use App\Http\Controllers\ManagementExportController;
+use App\Http\Controllers\MonevController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -225,6 +226,14 @@ Route::middleware('auth')->group(function () {
 
             Route::delete('/realisasi/{realisasi}', [ManagementRealisasiController::class, 'destroy'])
                 ->name('management.realisasi.destroy');
+        });
+
+    Route::middleware('role:Super Admin,Admin Direktorat')
+        ->group(function () {
+
+            // Dashboard Monev
+            Route::get('/monev', [MonevController::class, 'index'])
+                ->name('monev');
         });
 });
 

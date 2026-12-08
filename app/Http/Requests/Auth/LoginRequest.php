@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Http;
+use Closure;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Http\Client\ConnectionException;
 
 class LoginRequest extends FormRequest
 {
@@ -27,10 +31,88 @@ class LoginRequest extends FormRequest
      */
     public function rules(): array
     {
+
         return [
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
+
+            'k-captcha-response' => [
+                'required',
+                'string',
+
+                function (string $attribute, mixed $value, Closure $fail): void {
+
+                    try {
+
+                        $response = Http::asForm()
+                            ->connectTimeout(5)
+                            ->timeout(10)
+                            ->post(
+                                'https://ais.pertanian.go.id/analytics/captcha/api/siteverify',
+                                [
+                                    'secret' => config('services.recaptcha.secret_key'),
+                                    'response' => $value,
+                                ]
+                            );
+
+                        // Periksa respons dari server CAPTCHA
+                        if (
+                            !$response->successful() ||
+                            $response->json('success') !== true
+                        ) {
+                            $fail('Captcha tidak valid. Silakan coba kembali.');
+                            return;
+                        }
+                    } catch (ConnectionException $e) {
+
+                        // Catat error untuk keperluan debugging
+                        Log::error('CAPTCHA connection failed', [
+                            'message' => $e->getMessage(),
+                        ]);
+
+                        $fail('Layanan CAPTCHA sedang tidak tersedia. Silakan coba beberapa saat lagi.');
+                        return;
+                    } catch (\Throwable $e) {
+
+                        Log::error('CAPTCHA verification error', [
+                            'message' => $e->getMessage(),
+                        ]);
+
+                        $fail('Terjadi kesalahan saat memverifikasi CAPTCHA.');
+                        return;
+                    }
+                },
+            ],
         ];
+
+        // return [
+        //     'email' => ['required', 'string', 'email'],
+        //     'password' => ['required', 'string'],
+
+        // 'g-recaptcha-response' => [
+        //     'required',
+        //     function ($attribute, $value, $fail) {
+        //         try {
+        //             $response = Http::asForm()
+        //                 ->timeout(10)
+        //                 ->post('https://www.google.com/recaptcha/api/siteverify', [
+        //                     'secret' => config('services.recaptcha.secret_key'),
+        //                     'response' => $value,
+        //                     'remoteip' => request()->ip(),
+        //                 ]);
+
+        //             if (
+        //                 !$response->successful() ||
+        //                 !$response->json('success')
+        //             ) {
+        //                 $fail('Verifikasi CAPTCHA gagal. Silakan coba kembali.');
+        //             }
+        //         } catch (\Throwable $e) {
+        //             $fail('Tidak dapat menghubungi server CAPTCHA. Silakan coba kembali.');
+        //         }
+        //     },
+        // ],
+        // ];
     }
 
     /**
@@ -81,6 +163,6 @@ class LoginRequest extends FormRequest
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return Str::transliterate(Str::lower($this->string('email')) . '|' . $this->ip());
     }
 }

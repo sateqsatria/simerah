@@ -56,6 +56,7 @@ class KomoditasController extends Controller
                 ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
                 ->when($kecamatanId, fn($q) => $q->where('kecamatan_id', $kecamatanId))
                 ->where('status', 'Bantuan Sudah Diterima')
+                ->where('direktorat_id', '!=', 3)
                 ->sum('jumlah_output');
 
             if ($tahun == 2025) {
@@ -71,6 +72,7 @@ class KomoditasController extends Controller
                     ->where('tahun', $tahun)
                     ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
                     ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
+                    ->where('direktorat_id', '!=', 3)
                     ->sum('target');
 
                 $progress = $totalTarget > 0
@@ -92,6 +94,7 @@ class KomoditasController extends Controller
                 ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
                 ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
                 ->groupBy('provinsi_id')
+                ->where('direktorat_id', '!=', 3)
                 ->pluck('target', 'provinsi_id');
 
             $chartData = Realisasi::select(
@@ -101,6 +104,7 @@ class KomoditasController extends Controller
                 ->with('provinsi')
                 ->where('komoditas_id', $komoditas->id)
                 ->where('tahun', $tahun)
+                ->where('direktorat_id', '!=', 3)
                 ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
                 ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
                 ->when($kecamatanId, fn($q) => $q->where('kecamatan_id', $kecamatanId))
@@ -130,6 +134,7 @@ class KomoditasController extends Controller
         $targetsGrouped = Target::with(['provinsi', 'kabupaten'])
             ->where('komoditas_id', $komoditas->id)
             ->where('tahun', $tahun)
+            ->where('direktorat_id', '!=', 3)
             ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
             ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
             ->select(
@@ -143,6 +148,7 @@ class KomoditasController extends Controller
         $realisasisGrouped = Realisasi::with(['provinsi', 'kabupaten'])
             ->where('komoditas_id', $komoditas->id)
             ->where('tahun', $tahun)
+            ->where('direktorat_id', '!=', 3)
             ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
             ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
             ->when($kecamatanId, fn($q) => $q->where('kecamatan_id', $kecamatanId))

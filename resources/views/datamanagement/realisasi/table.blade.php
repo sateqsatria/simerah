@@ -74,9 +74,10 @@
                     Provinsi
                 </label>
 
-                <select name="provinsi_id"
+                <select name="provinsi_id" id="filterProvinsiR"
                     class="h-[42px] w-full rounded-[10px] border border-[#D1D5DB] px-3 text-[14px]">
                     <option value="">Semua Provinsi</option>
+
                     @foreach ($provinsis as $item)
                         <option value="{{ $item->id }}" @selected(request('provinsi_id') == $item->id)>
                             {{ $item->nama }}
@@ -91,9 +92,11 @@
                     Kabupaten
                 </label>
 
-                <select name="kabupaten_id"
+                <select name="kabupaten_id" id="filterKabupatenR"
                     class="h-[42px] w-full rounded-[10px] border border-[#D1D5DB] px-3 text-[14px]">
+
                     <option value="">Semua Kabupaten</option>
+
                     @foreach ($kabupatens as $item)
                         <option value="{{ $item->id }}" @selected(request('kabupaten_id') == $item->id)>
                             {{ $item->nama }}
@@ -108,9 +111,11 @@
                     Kecamatan
                 </label>
 
-                <select name="kecamatan_id"
+                <select name="kecamatan_id" id="filterKecamatanR"
                     class="h-[42px] w-full rounded-[10px] border border-[#D1D5DB] px-3 text-[14px]">
+
                     <option value="">Semua Kecamatan</option>
+
                     @foreach ($kecamatans as $item)
                         <option value="{{ $item->id }}" @selected(request('kecamatan_id') == $item->id)>
                             {{ $item->nama }}
@@ -127,6 +132,7 @@
 
                 <select name="status" class="h-[42px] w-full rounded-[10px] border border-[#D1D5DB] px-3 text-[14px]">
                     <option value="">Semua Status</option>
+                    <option value="Belum ditentukan" @selected(request('status') == 'Belum ditentukan')>Belum Ditentukan</option>
                     <option value="Usulan CPCL" @selected(request('status') == 'Usulan CPCL')>Usulan CPCL</option>
                     <option value="Kontrak/PKS" @selected(request('status') == 'Kontrak/PKS')>Kontrak/PKS</option>
                     <option value="Pemberkasan Dokumen Pencairan" @selected(request('status') == 'Pemberkasan Dokumen Pencairan')>Pemberkasan Dokumen
@@ -220,6 +226,7 @@
                                     'Distribusi Bantuan' => 'bg-[#E0F2FE] text-[#0369A1]',
                                     'Pemberkasan Dokumen Pencairan' => 'bg-[#FEF3C7] text-[#92400E]',
                                     'Kontrak/PKS' => 'bg-[#EDE9FE] text-[#5B21B6]',
+                                    'Belum Ditentukan' => 'bg-[#EDE9FE] text-[#5B21B6]',
                                     default => 'bg-[#F3F4F6] text-[#4B5563]', // Usulan CPCL
                                 };
                             @endphp

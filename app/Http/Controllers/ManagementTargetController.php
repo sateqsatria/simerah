@@ -13,8 +13,6 @@ use App\Models\Satuan;
 use App\Models\Target;
 
 
-
-
 class ManagementTargetController extends Controller
 {
     public function table(Request $request)

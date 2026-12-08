@@ -27,11 +27,12 @@ class DashboardController extends Controller
 
     public function index()
     {
-        if (request()->has('tahun')) {
-            session(['tahun' => request('tahun')]);
+        if (request()->filled('tahun')) {
+            session(['tahun' => (string) request('tahun')]);
         }
 
-        $tahun       = session('tahun', date('Y'));
+        // fallback aman: kalau session kosong/null/'' pakai tahun berjalan
+        $tahun       = (string) (session('tahun') ?: date('Y'));
         $provinsiId  = request('provinsi');
         $kabupatenId = request('kabupaten');
 
@@ -48,7 +49,7 @@ class DashboardController extends Controller
             'realisasi' => $item->total_realisasi,
         ]);
 
-        $summaryReguler = $this->buildSummary($tahun, $provinsiId, $kabupatenId);
+        $summary = $this->buildSummary($tahun, $provinsiId, $kabupatenId);
         $summaryABT = $this->buildSummaryABT($tahun, $provinsiId, $kabupatenId);
 
         $mapData = $this->buildMapData($tahun, $provinsiId, null);
@@ -60,7 +61,7 @@ class DashboardController extends Controller
         $lastUpdatedData = Realisasi::latest('updated_at')->first();
 
         return view('dashboard.index', compact(
-            'summaryReguler',
+            'summary',
             'summaryABT',
             'rows',
             'chartData',
@@ -115,7 +116,71 @@ class DashboardController extends Controller
 
     public function filterTable(Request $request)
     {
-        $tahun       = session('tahun', date('Y'));
+        $tahun = session('tahun', date('Y'));
+
+        // ============================================================
+        // LAZY LOAD: kabupaten -> kecamatan -> desa -> kelompok
+        // (hanya menampilkan realisasi, target hanya ada sampai kabupaten)
+        // ============================================================
+        if ($request->filled('level')) {
+
+            $levels = [
+                'kabupaten' => ['where' => 'kabupaten_id', 'group' => 'kecamatan_id', 'relasi' => 'kecamatan', 'child' => 'kecamatan'],
+                'kecamatan' => ['where' => 'kecamatan_id', 'group' => 'desa_id',      'relasi' => 'desa',      'child' => 'desa'],
+                'desa'      => ['where' => 'desa_id',      'group' => 'nama_kelompok', 'relasi' => null,        'child' => 'kelompok'],
+            ];
+
+            abort_unless(isset($levels[$request->level]), 404);
+
+            $cfg = $levels[$request->level];
+
+            $query = Realisasi::select(
+                $cfg['group'],
+                DB::raw('SUM(jumlah_output) as total_realisasi')
+            )
+                ->where('tahun', $tahun)
+                ->where('komoditas_id', $request->komoditas_id)
+                ->where($cfg['where'], $request->id)
+                ->where('status', self::STATUS_DITERIMA)
+                ->groupBy($cfg['group']);
+
+            if ($cfg['relasi']) {
+                $query->with($cfg['relasi'] . ':id,nama');
+            }
+
+            $items = $query->get()
+                ->map(function ($r) use ($cfg) {
+                    if ($cfg['relasi']) {
+                        return [
+                            'id'        => $r->{$cfg['group']},
+                            'nama'      => $r->{$cfg['relasi']}->nama ?? '-',
+                            'realisasi' => $r->total_realisasi,
+                        ];
+                    }
+
+                    return [
+                        'id'        => null,
+                        'nama'      => $r->nama_kelompok ?: '-',
+                        'realisasi' => $r->total_realisasi,
+                    ];
+                })
+                ->sortBy('nama', SORT_NATURAL | SORT_FLAG_CASE)
+                ->values();
+
+            $komoditas = Komoditas::find($request->komoditas_id);
+
+            return view('dashboard.partials.recap-lower-rows', [
+                'level'       => $cfg['child'],
+                'items'       => $items,
+                'komoditasId' => $request->komoditas_id,
+                'parentKey'   => $request->parent_key,
+                'satuan'      => strtolower($komoditas->nama ?? '') === 'p2b' ? 'Kelompok' : 'Ha',
+            ]);
+        }
+
+        // ============================================================
+        // Filter provinsi / kabupaten (perilaku asli)
+        // ============================================================
         $provinsiId  = $request->provinsi;
         $kabupatenId = $request->kabupaten;
 
@@ -162,6 +227,7 @@ class DashboardController extends Controller
             )
         )
             ->where('tahun', $tahun)
+            ->where('direktorat_id', '!=', 3)
             ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
             ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
             ->when($komoditasId, fn($q) => $q->where('komoditas_id', $komoditasId))
@@ -190,6 +256,7 @@ class DashboardController extends Controller
         )
             ->when($with, fn($q) => $q->with($with))
             ->where('tahun', $tahun)
+            ->where('direktorat_id', '!=', 3)
             ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
             ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
             ->when($komoditasId, fn($q) => $q->where('komoditas_id', $komoditasId))
@@ -431,20 +498,11 @@ class DashboardController extends Controller
 
 
                                         return [
-                                            'kabupaten' =>
-                                            $k->kabupaten->nama,
-
-                                            'target' =>
-                                            $target,
-
-                                            'realisasi' =>
-                                            $k->total_realisasi,
-
-                                            'progress' =>
-                                            $this->calcProgress(
-                                                $k->total_realisasi,
-                                                $target
-                                            ),
+                                            'kabupaten_id' => $k->kabupaten_id,
+                                            'kabupaten'    => $k->kabupaten->nama,
+                                            'target'       => $target,
+                                            'realisasi'    => $k->total_realisasi,
+                                            'progress'     => $this->calcProgress($k->total_realisasi, $target),
                                         ];
                                     }
                                 )
@@ -520,123 +578,176 @@ class DashboardController extends Controller
         $provinsiId,
         $kabupatenId
     ) {
-
         // ========================================================
-        // Ambil target khusus untuk summary card (filter Reguler)
+        // 1. Ambil data target ABT sebagai sumber utama summary
         // ========================================================
-        $summaryTargets = collect(); // <-- tambahkan baris ini
-
-        if ($tahun != 2025) {
-            $summaryTargets = Target::select(
-                'komoditas_id',
-                DB::raw('SUM(target) as total_target')
+        $summaryTargets = Target::select(
+            'komoditas_id',
+            DB::raw('SUM(target) as total_target')
+        )
+            ->where('tahun', $tahun)
+            ->where('direktorat_id', '!=', 3)
+            ->where('jenis_bantuan', 'Reguler')
+            ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
+            ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
+            ->whereHas(
+                'komoditas',
+                fn($q) =>
+                $q->whereIn('nama', array_keys(self::ICON_MAP))
             )
-                ->where('tahun', $tahun)
-                ->where('jenis_bantuan', 'Reguler')
-                ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
-                ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
-                ->groupBy('komoditas_id')
-                ->get()
-                ->pluck('total_target', 'komoditas_id');
-        }
+            ->groupBy('komoditas_id')
+            ->get()
+            ->keyBy('komoditas_id');
 
-        return Realisasi::select(
+        // ========================================================
+        // 2. Ambil realisasi Reguler yang sudah diterima
+        // ========================================================
+        $summaryRealisasi = Realisasi::select(
             'komoditas_id',
             DB::raw('SUM(jumlah_output) as total_realisasi')
         )
             ->where('tahun', $tahun)
             ->where('jenis_bantuan', 'Reguler')
+            ->where('direktorat_id', '!=', 3)
             ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
             ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
-            ->whereHas('komoditas', fn($q) => $q->whereIn('nama', array_keys(self::ICON_MAP)))
-            ->where('status', self::STATUS_DITERIMA)
-            ->with('komoditas')
+            ->where('status', 'Bantuan Sudah Diterima')
             ->groupBy('komoditas_id')
             ->get()
-            ->map(function ($item) use ($tahun, $summaryTargets) {
+            ->keyBy('komoditas_id');
 
+        // ========================================================
+        // 3. Gabungkan target dan realisasi
+        // ========================================================
+        // Tahun 2025 menggunakan realisasi sebagai sumber daftar komoditas.
+        // Tahun lainnya menggunakan target.
+        $summaryData = ($tahun == 2025)
+            ? $summaryRealisasi
+            : $summaryTargets;
+
+        return $summaryData
+            ->map(function ($item, $komoditasId) use (
+                $summaryRealisasi,
+                $tahun
+            ) {
                 $nama = $item->komoditas->nama;
 
-                if ($tahun == 2025) {
-                    $target = $item->total_realisasi;
-                } else {
-                    $target = $summaryTargets[$item->komoditas_id] ?? 0;
-                }
+                $realisasi = (float) (
+                    $summaryRealisasi[$komoditasId]->total_realisasi ?? 0
+                );
+
+                // Tahun 2025: target = realisasi
+                // Tahun lainnya: target = total target
+                $target = ($tahun == 2025)
+                    ? $realisasi
+                    : (float) $item->total_target;
 
                 $satuan = $nama === 'P2B' ? ' Kelompok' : ' Ha';
-
                 return [
                     'name'      => $nama,
                     'icon'      => self::ICON_MAP[$nama] ?? 'default.svg',
-                    'target'    => number_format($target, 0, ',', '.') . $satuan,
-                    'realisasi' => number_format($item->total_realisasi, 0, ',', '.') . $satuan,
-                    'progress'  => $this->calcProgress($item->total_realisasi, $target, roundUpToFull: true),
+                    'target'    => number_format($target, 2, ',', '.') . $satuan,
+                    'realisasi' => number_format($realisasi, 2, ',', '.') . $satuan,
+                    'progress'  => $this->calcProgress(
+                        $realisasi,
+                        $target,
+                        roundUpToFull: false
+                    ),
                 ];
-            });
+            })
+            ->values();
     }
 
     // ============================================================
     // Data untuk Summary Card ABT
     // ============================================================
+
     private function buildSummaryABT(
         string $tahun,
         $provinsiId,
         $kabupatenId
     ) {
-
         // ========================================================
-        // Ambil target khusus untuk summary card (filter Reguler)
+        // 1. Ambil data target ABT sebagai sumber utama summary
         // ========================================================
-        $summaryTargets = collect(); // <-- tambahkan baris ini
-
-        if ($tahun != 2025) {
-            $summaryTargets = Target::select(
-                'komoditas_id',
-                DB::raw('SUM(target) as total_target')
+        $summaryTargets = Target::select(
+            'komoditas_id',
+            DB::raw('SUM(target) as total_target')
+        )
+            ->where('tahun', $tahun)
+            ->where('jenis_bantuan', 'ABT')
+            ->where('direktorat_id', '!=', 3)
+            ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
+            ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
+            ->whereHas(
+                'komoditas',
+                fn($q) =>
+                $q->whereIn('nama', array_keys(self::ICON_MAP))
             )
-                ->where('tahun', $tahun)
-                ->where('jenis_bantuan', 'ABT')
-                ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
-                ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
-                ->groupBy('komoditas_id')
-                ->get()
-                ->pluck('total_target', 'komoditas_id');
-        }
+            ->groupBy('komoditas_id')
+            ->get()
+            ->keyBy('komoditas_id');
 
-        return Realisasi::select(
+        // ========================================================
+        // 2. Ambil realisasi ABT yang sudah diterima
+        // ========================================================
+        $summaryRealisasi = Realisasi::select(
             'komoditas_id',
             DB::raw('SUM(jumlah_output) as total_realisasi')
         )
             ->where('tahun', $tahun)
             ->where('jenis_bantuan', 'ABT')
+            ->where('direktorat_id', '!=', 3)
             ->when($provinsiId, fn($q) => $q->where('provinsi_id', $provinsiId))
             ->when($kabupatenId, fn($q) => $q->where('kabupaten_id', $kabupatenId))
-            ->whereHas('komoditas', fn($q) => $q->whereIn('nama', array_keys(self::ICON_MAP)))
-            // ->where('status', 'Usulan CPCL')
-            ->with('komoditas')
+            ->where('status', 'Bantuan Sudah Diterima')
             ->groupBy('komoditas_id')
             ->get()
-            ->map(function ($item) use ($tahun, $summaryTargets) {
+            ->keyBy('komoditas_id');
 
+        // ========================================================
+        // 3. Gabungkan target dan realisasi
+        // ========================================================
+        // Tahun 2025 menggunakan realisasi sebagai sumber daftar komoditas.
+        // Tahun lainnya menggunakan target.
+        $summaryData = ($tahun == 2025)
+            ? $summaryRealisasi
+            : $summaryTargets;
+
+        return $summaryData
+            ->map(function ($item, $komoditasId) use (
+                $summaryRealisasi,
+                $tahun
+            ) {
                 $nama = $item->komoditas->nama;
 
-                if ($tahun == 2025) {
-                    $target = $item->total_realisasi;
-                } else {
-                    $target = $summaryTargets[$item->komoditas_id] ?? 0;
-                }
+                $realisasi = (float) (
+                    $summaryRealisasi[$komoditasId]->total_realisasi ?? 0
+                );
 
-                $satuan = $nama === 'P2B' ? ' Kelompok' : ' Ha';
+                // Tahun 2025: target = realisasi
+                // Tahun lainnya: target = total target
+                $target = ($tahun == 2025)
+                    ? $realisasi
+                    : (float) $item->total_target;
+
+                $satuan = ($nama === 'P2B') ? 'Kelompok' : (($nama === 'Anggur') ? 'M2' : 'Ha');
 
                 return [
                     'name'      => $nama,
                     'icon'      => self::ICON_MAP[$nama] ?? 'default.svg',
-                    'target'    => number_format($target, 0, ',', '.') . $satuan,
-                    'realisasi' => number_format($item->total_realisasi, 0, ',', '.') . $satuan,
-                    'progress'  => $this->calcProgress($item->total_realisasi, $target, roundUpToFull: true),
+                    'target'    => number_format($target, 2, ',', '.') . $satuan,
+                    'realisasi' => number_format($realisasi, 2, ',', '.') . $satuan,
+                    'progress'  => $this->calcProgress(
+                        $realisasi,
+                        $target,
+                        roundUpToFull: false
+                    ),
                 ];
-            });
+            })
+            ->values();
     }
+
 
 
     // ============================================================

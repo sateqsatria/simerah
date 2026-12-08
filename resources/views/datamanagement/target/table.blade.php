@@ -38,8 +38,11 @@
         <label class="mb-1 block text-xs font-semibold text-gray-500">
             Provinsi
         </label>
-        <select name="provinsi_id" class="w-full rounded-lg border p-2.5 text-sm">
+
+        <select name="provinsi_id" id="filterProvinsiT" class="w-full rounded-lg border p-2.5 text-sm">
+
             <option value="">Semua</option>
+
             @foreach ($provinsis as $item)
                 <option value="{{ $item->id }}" @selected(request('provinsi_id') == $item->id)>
                     {{ $item->nama }}
@@ -52,8 +55,11 @@
         <label class="mb-1 block text-xs font-semibold text-gray-500">
             Kabupaten
         </label>
-        <select name="kabupaten_id" class="w-full rounded-lg border p-2.5 text-sm">
+
+        <select name="kabupaten_id" id="filterKabupatenT" class="w-full rounded-lg border p-2.5 text-sm">
+
             <option value="">Semua</option>
+
             @foreach ($kabupatens as $item)
                 <option value="{{ $item->id }}" @selected(request('kabupaten_id') == $item->id)>
                     {{ $item->nama }}

@@ -149,10 +149,54 @@
 
         });
 
+        // ========================================
+        // CASCADING WILAYAH FILTER TARGET
+        // ========================================
 
-        // ===============================
-        // FILTER TARGET (AJAX, submit & reset)
-        // ===============================
+        document.addEventListener('change', function(e) {
+
+            // =========================
+            // PROVINSI -> KABUPATEN
+            // =========================
+            if (e.target.id === 'filterProvinsiT') {
+
+                const provinsiId = e.target.value;
+                const kabupaten = document.getElementById('filterKabupatenT');
+
+                kabupaten.innerHTML = `<option value="">Memuat...</option>`;
+
+                if (!provinsiId) {
+                    kabupaten.innerHTML = `<option value="">Semua</option>`;
+                    return;
+                }
+
+                fetch("/dashboard/get-kabupaten?provinsi=" + encodeURIComponent(provinsiId))
+                    .then(response => {
+                        if (!response.ok) throw new Error('Gagal mengambil kabupaten');
+                        return response.json();
+                    })
+                    .then(data => {
+
+                        let html = `<option value="">Semua</option>`;
+
+                        data.forEach(item => {
+                            html += `<option value="${item.id}">${item.nama}</option>`;
+                        });
+
+                        kabupaten.innerHTML = html;
+                    })
+                    .catch(error => {
+                        console.error(error);
+                        kabupaten.innerHTML = `<option value="">Gagal memuat kabupaten</option>`;
+                    });
+            }
+
+        });
+
+
+        // ========================================
+        // FILTER TARGET (AJAX)
+        // ========================================
 
         document.addEventListener('submit', function(e) {
 
@@ -163,13 +207,16 @@
             const params = new URLSearchParams(new FormData(e.target)).toString();
 
             fetch("{{ route('management.target') }}?" + params)
-
-                .then(response => response.text())
-
+                .then(response => {
+                    if (!response.ok) throw new Error('Gagal memuat data target');
+                    return response.text();
+                })
                 .then(html => {
-
                     document.getElementById('management-content').innerHTML = html;
-
+                })
+                .catch(error => {
+                    console.error(error);
+                    alert('Terjadi kesalahan saat memfilter data target.');
                 });
 
         });
@@ -182,10 +229,98 @@
 
         });
 
+        // ========================================
+        // CASCADING WILAYAH FILTER REALISASI
+        // ========================================
 
-        // ===============================
+        document.addEventListener('change', function(e) {
+
+            // =========================
+            // PROVINSI -> KABUPATEN
+            // =========================
+            if (e.target.id === 'filterProvinsiR') {
+
+                const provinsiId = e.target.value;
+
+                const kabupaten = document.getElementById('filterKabupatenR');
+                const kecamatan = document.getElementById('filterKecamatanR');
+
+                // Reset kecamatan
+                kecamatan.innerHTML = `<option value="">Semua Kecamatan</option>`;
+
+                // Reset kabupaten
+                kabupaten.innerHTML = `<option value="">Memuat...</option>`;
+
+                if (!provinsiId) {
+                    kabupaten.innerHTML = `<option value="">Semua Kabupaten</option>`;
+                    return;
+                }
+
+                fetch("/dashboard/get-kabupaten?provinsi=" + encodeURIComponent(provinsiId))
+                    .then(response => {
+                        if (!response.ok) throw new Error('Gagal mengambil kabupaten');
+                        return response.json();
+                    })
+                    .then(data => {
+
+                        let html = `<option value="">Semua Kabupaten</option>`;
+
+                        data.forEach(item => {
+                            html += `<option value="${item.id}">${item.nama}</option>`;
+                        });
+
+                        kabupaten.innerHTML = html;
+                    })
+                    .catch(error => {
+                        console.error(error);
+                        kabupaten.innerHTML = `<option value="">Gagal memuat kabupaten</option>`;
+                    });
+            }
+
+
+            // =========================
+            // KABUPATEN -> KECAMATAN
+            // =========================
+            if (e.target.id === 'filterKabupatenR') {
+
+                const kabupatenId = e.target.value;
+
+                const kecamatan = document.getElementById('filterKecamatanR');
+
+                kecamatan.innerHTML = `<option value="">Memuat...</option>`;
+
+                if (!kabupatenId) {
+                    kecamatan.innerHTML = `<option value="">Semua Kecamatan</option>`;
+                    return;
+                }
+
+                fetch("/dashboard/get-kecamatan?kabupaten=" + encodeURIComponent(kabupatenId))
+                    .then(response => {
+                        if (!response.ok) throw new Error('Gagal mengambil kecamatan');
+                        return response.json();
+                    })
+                    .then(data => {
+
+                        let html = `<option value="">Semua Kecamatan</option>`;
+
+                        data.forEach(item => {
+                            html += `<option value="${item.id}">${item.nama}</option>`;
+                        });
+
+                        kecamatan.innerHTML = html;
+                    })
+                    .catch(error => {
+                        console.error(error);
+                        kecamatan.innerHTML = `<option value="">Gagal memuat kecamatan</option>`;
+                    });
+            }
+
+        });
+
+
+        // ========================================
         // FILTER REALISASI
-        // ===============================
+        // ========================================
 
         document.addEventListener('submit', function(e) {
 
@@ -193,12 +328,20 @@
 
             e.preventDefault();
 
-            const params = new URLSearchParams(new FormData(e.target)).toString();
+            const form = e.target;
+            const params = new URLSearchParams(new FormData(form)).toString();
 
             fetch("{{ route('management.realisasi') }}?" + params)
-                .then(response => response.text())
+                .then(response => {
+                    if (!response.ok) throw new Error('Gagal memuat data realisasi');
+                    return response.text();
+                })
                 .then(html => {
                     document.getElementById('management-content').innerHTML = html;
+                })
+                .catch(error => {
+                    console.error(error);
+                    alert('Terjadi kesalahan saat memfilter data realisasi.');
                 });
 
         });
@@ -273,9 +416,6 @@
 
         // ===============================
         // CASCADING WILAYAH (modal Realisasi)
-        // Asumsi endpoint tersedia: /dashboard/get-kabupaten?provinsi=
-        // dan endpoint serupa untuk kecamatan & desa.
-        // Sesuaikan URL berikut jika nama route Anda berbeda.
         // ===============================
 
         document.addEventListener('change', function(e) {

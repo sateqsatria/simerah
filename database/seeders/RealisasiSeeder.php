@@ -17,7 +17,7 @@ class RealisasiSeeder extends Seeder
         'pemberkasan dokumen pencairan' => 'Pemberkasan Dokumen Pencairan',
         'distribusi bantuan'          => 'Distribusi Bantuan',
         'bantuan sudah diterima'      => 'Bantuan Sudah Diterima',
-        'belum ditentukan'            => 'Usulan CPCL',
+        'Belum ditentukan'            => 'Belum Ditentukan',
     ];
 
     public function run(): void
@@ -28,7 +28,7 @@ class RealisasiSeeder extends Seeder
         DB::table('realisasis')->truncate();
         Schema::enableForeignKeyConstraints();
 
-        $path = database_path('data/banper_new.csv');
+        $path = database_path('data/realisasi.csv');
         if (!file_exists($path)) {
             throw new RuntimeException("File data banper tidak ditemukan pada path: {$path}");
         }

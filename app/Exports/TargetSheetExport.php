@@ -15,6 +15,7 @@ use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use Illuminate\Database\Eloquent\Builder;
 
 class TargetSheetExport implements FromQuery, WithHeadings, WithMapping, WithTitle, WithColumnWidths, WithColumnFormatting, WithEvents
 {
@@ -29,7 +30,7 @@ class TargetSheetExport implements FromQuery, WithHeadings, WithMapping, WithTit
         $this->request = $request;
     }
 
-    public function query()
+    public function query(): Builder
     {
         $request = $this->request;
 
@@ -40,20 +41,21 @@ class TargetSheetExport implements FromQuery, WithHeadings, WithMapping, WithTit
 
                 $q->where(function ($q2) use ($search) {
                     $q2->whereHas('kegiatan', function ($q3) use ($search) {
-                            $q3->where('nama_kegiatan', 'like', "%{$search}%")
-                               ->orWhere('nama_rincian_output', 'like', "%{$search}%");
-                        })
-                       ->orWhereHas('komoditas', fn ($q3) => $q3->where('nama', 'like', "%{$search}%"))
-                       ->orWhereHas('provinsi', fn ($q3) => $q3->where('nama', 'like', "%{$search}%"))
-                       ->orWhereHas('kabupaten', fn ($q3) => $q3->where('nama', 'like', "%{$search}%"));
+                        $q3->where('nama_kegiatan', 'like', "%{$search}%")
+                            ->orWhere('nama_rincian_output', 'like', "%{$search}%");
+                    })
+                        ->orWhereHas('komoditas', fn($q3) => $q3->where('nama', 'like', "%{$search}%"))
+                        ->orWhereHas('provinsi', fn($q3) => $q3->where('nama', 'like', "%{$search}%"))
+                        ->orWhereHas('kabupaten', fn($q3) => $q3->where('nama', 'like', "%{$search}%"));
                 });
             })
-            ->when($request->filled('tahun'), fn ($q) => $q->where('tahun', $request->tahun))
-            ->when($request->filled('kegiatan_id'), fn ($q) => $q->where('kegiatan_id', $request->kegiatan_id))
-            ->when($request->filled('komoditas_id'), fn ($q) => $q->where('komoditas_id', $request->komoditas_id))
-            ->when($request->filled('provinsi_id'), fn ($q) => $q->where('provinsi_id', $request->provinsi_id))
-            ->when($request->filled('kabupaten_id'), fn ($q) => $q->where('kabupaten_id', $request->kabupaten_id))
-            ->when($request->filled('direktorat_id'), fn ($q) => $q->where('direktorat_id', $request->direktorat_id))
+            ->when($request->filled('tahun'), fn($q) => $q->where('tahun', $request->tahun))
+            ->when($request->filled('kegiatan_id'), fn($q) => $q->where('kegiatan_id', $request->kegiatan_id))
+            ->when($request->filled('komoditas_id'), fn($q) => $q->where('komoditas_id', $request->komoditas_id))
+            ->when($request->filled('provinsi_id'), fn($q) => $q->where('provinsi_id', $request->provinsi_id))
+            ->when($request->filled('kabupaten_id'), fn($q) => $q->where('kabupaten_id', $request->kabupaten_id))
+            ->when($request->filled('direktorat_id'), fn($q) => $q->where('direktorat_id', $request->direktorat_id))
+            ->when($request->filled('jenis_bantuan'), fn($q) => $q->where('jenis_bantuan', $request->jenis_bantuan))
             ->latest();
     }
 
@@ -70,6 +72,7 @@ class TargetSheetExport implements FromQuery, WithHeadings, WithMapping, WithTit
             'Tahun',
             'Target',
             'Satuan',
+            'Jenis Bantuan',
         ];
     }
 
@@ -89,6 +92,7 @@ class TargetSheetExport implements FromQuery, WithHeadings, WithMapping, WithTit
             $target->tahun,
             $target->target,
             $target->satuan?->nama,
+            $target->jenis_bantuan,
         ];
     }
 
@@ -110,6 +114,7 @@ class TargetSheetExport implements FromQuery, WithHeadings, WithMapping, WithTit
             'H' => 10,
             'I' => 16,
             'J' => 15,
+            'K' => 20,
         ];
     }
 

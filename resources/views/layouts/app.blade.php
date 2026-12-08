@@ -8,7 +8,9 @@
 
     <title>@yield('title')</title>
 
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+    <script defer src="https://ais.pertanian.go.id/analytics/script.js"
+        data-website-id="f3a24430-b6ca-4df2-a2f8-f1f3270ff72c"></script>
 
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,6 +18,8 @@
 
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
         rel="stylesheet">
+
+    <link rel="icon" type="image/x-icon" href="{{ asset('logo-kementrian-pertanian.png') }}">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

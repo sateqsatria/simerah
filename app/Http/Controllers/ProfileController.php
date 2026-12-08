@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
@@ -26,15 +27,30 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        // Ambil data yang sudah lolos validasi
+        $data = $request->validated();
+
+        // Reset verifikasi email jika email berubah
+        if ($user->email !== $data['email']) {
+            $user->email_verified_at = null;
         }
 
-        $request->user()->save();
+        // Ubah password hanya jika kolom diisi
+        if (!empty($data['password'])) {
+            $user->password = Hash::make($data['password']);
+        }
 
-        return Redirect::route('profile.edit')->with('status', 'profile-updated');
+        // Jangan masukkan password ke fill()
+        unset($data['password']);
+
+        // Update data profil
+        $user->fill($data);
+        $user->save();
+
+        return Redirect::route('profile.edit')
+            ->with('status', 'profile-updated');
     }
 
     /**
@@ -42,16 +58,20 @@ class ProfileController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        // Validasi password saat menghapus akun
         $request->validateWithBag('userDeletion', [
             'password' => ['required', 'current_password'],
         ]);
 
         $user = $request->user();
 
+        // Logout pengguna
         Auth::logout();
 
+        // Hapus akun
         $user->delete();
 
+        // Hapus session
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
