@@ -125,6 +125,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/rekap-data/get-desa-rows', [RekapDataController::class, 'getDesaRows'])
         ->name('rekap-data.getDesaRows');
 
+    Route::get('/rekap-data/export', [RekapDataController::class, 'export'])
+        ->name('rekap-data.export');
+
     /*
     |--------------------------------------------------------------------------
     | User Management

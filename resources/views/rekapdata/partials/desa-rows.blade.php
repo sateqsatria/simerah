@@ -1,8 +1,7 @@
-@foreach($desas as $desa)
-
+@foreach ($desas as $desa)
     <tr class="group-kec-{{ $kecamatanId }} bg-[#FBFFFB]">
 
-        <td class="border border-[#E5E7EB] py-2 pl-24">
+        <td class="border border-[#E5E7EB] py-2 pl-24 pr-4">
 
             <div class="flex items-center gap-3">
 
@@ -14,19 +13,19 @@
 
         </td>
 
-        @foreach([1, 2, 3, 5, 7] as $komId)
-            @php $komData = $desa['komoditas'][$komId]; @endphp
+        @foreach ($komoditasList as $kom)
+            @php
+                $komData = $desa['komoditas'][$kom->id] ?? ['realisasi' => 0];
+            @endphp
 
-            <td class="border text-center text-gray-400">-</td>
+            <td class="border px-3 py-2 text-center text-gray-400">-</td>
 
-            <td class="border text-center">
+            <td class="border px-3 py-2 text-center">
                 {{ $komData['realisasi'] > 0 ? number_format($komData['realisasi'], 0, ',', '.') : '0' }}
             </td>
 
-            <td class="border text-center text-gray-400">-</td>
-
+            <td class="border px-3 py-2 text-center text-gray-400">-</td>
         @endforeach
 
     </tr>
-
 @endforeach
