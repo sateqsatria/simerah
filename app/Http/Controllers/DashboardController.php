@@ -280,7 +280,7 @@ class DashboardController extends Controller
     ): array {
 
         // ========================================================
-        // Data realisasi utama per komoditas
+        // Data realisasi (status Bantuan Sudah Diterima)
         // ========================================================
         $realisasiTable = $this->sumRealisasi(
             $tahun,
@@ -291,26 +291,15 @@ class DashboardController extends Controller
             ['komoditas']
         );
 
-
-        // ========================================================
-        // Data realisasi per provinsi
-        // Catatan:
-        // provinsiRows sengaja tidak difilter kabupatenId
-        // mengikuti perilaku asli
-        // ========================================================
         $provinsiRows = $this->sumRealisasi(
             $tahun,
             ['komoditas_id', 'provinsi_id'],
             $provinsiId,
-            null,
+            $kabupatenId,
             null,
             ['komoditas', 'provinsi']
         );
 
-
-        // ========================================================
-        // Data realisasi per kabupaten
-        // ========================================================
         $kabupatenRows = $this->sumRealisasi(
             $tahun,
             ['komoditas_id', 'provinsi_id', 'kabupaten_id'],
@@ -323,75 +312,76 @@ class DashboardController extends Controller
 
         // ========================================================
         // TARGET
-        //
-        // Tahun 2025:
-        // target = realisasi
-        //
-        // Tahun selain 2025:
-        // target = data tabel targets
+        // Tahun 2025      : target = realisasi
+        // Tahun selain itu: target = data tabel targets
         // ========================================================
-
         if ($tahun == 2025) {
 
-            // Tidak perlu mengambil data dari tabel Target
             $targets = $realisasiTable->pluck(
                 'total_realisasi',
                 'komoditas_id'
             );
 
-            $provinsiTargets = $provinsiRows->keyBy(
-                fn($item) =>
-                $item->komoditas_id . '-' . $item->provinsi_id
-            );
-
-            $kabupatenTargets = $kabupatenRows->keyBy(
-                fn($item) =>
-                $item->komoditas_id . '-' .
-                    $item->provinsi_id . '-' .
-                    $item->kabupaten_id
-            );
+            $provinsiTargets = collect();
+            $kabupatenTargets = collect();
         } else {
 
-            // ====================================================
-            // Tahun selain 2025 menggunakan tabel Target
-            // ====================================================
-
-            $targets = $this->sumTarget(
+            $targetKomoditas = $this->sumTarget(
                 $tahun,
                 ['komoditas_id'],
                 $provinsiId,
                 $kabupatenId
-            )->pluck(
-                'total_target',
-                'komoditas_id'
-            );
+            )->load('komoditas');
 
-
-            $provinsiTargets = $this->sumTarget(
+            $targetProvinsi = $this->sumTarget(
                 $tahun,
                 ['komoditas_id', 'provinsi_id'],
                 $provinsiId,
                 $kabupatenId
-            )->keyBy(
+            )->load('provinsi');
+
+            $targetKabupaten = $this->sumTarget(
+                $tahun,
+                ['komoditas_id', 'provinsi_id', 'kabupaten_id'],
+                $provinsiId,
+                $kabupatenId
+            )->load('kabupaten');
+
+            // Nilai target untuk pencarian per baris
+            $targets = $targetKomoditas->pluck(
+                'total_target',
+                'komoditas_id'
+            );
+
+            $provinsiTargets = $targetProvinsi->keyBy(
                 fn($item) =>
                 $item->komoditas_id . '-' . $item->provinsi_id
             );
 
-
-            $kabupatenTargets = $this->sumTarget(
-                $tahun,
-                [
-                    'komoditas_id',
-                    'provinsi_id',
-                    'kabupaten_id'
-                ],
-                $provinsiId,
-                $kabupatenId
-            )->keyBy(
+            $kabupatenTargets = $targetKabupaten->keyBy(
                 fn($item) =>
                 $item->komoditas_id . '-' .
                     $item->provinsi_id . '-' .
                     $item->kabupaten_id
+            );
+
+            // Tambahkan baris yang punya target tetapi belum ada realisasi
+            $realisasiTable = $this->lengkapiBaris(
+                $realisasiTable,
+                $targetKomoditas,
+                ['komoditas_id']
+            );
+
+            $provinsiRows = $this->lengkapiBaris(
+                $provinsiRows,
+                $targetProvinsi,
+                ['komoditas_id', 'provinsi_id']
+            );
+
+            $kabupatenRows = $this->lengkapiBaris(
+                $kabupatenRows,
+                $targetKabupaten,
+                ['komoditas_id', 'provinsi_id', 'kabupaten_id']
             );
         }
 
@@ -409,26 +399,14 @@ class DashboardController extends Controller
                 $kabupatenTargets
             ) {
 
-                // =================================================
-                // Target level KOMODITAS
-                // =================================================
-                if ($tahun == 2025) {
+                // Target level komoditas
+                $target = $tahun == 2025
+                    ? $item->total_realisasi
+                    : ($targets[$item->komoditas_id] ?? 0);
 
-                    $target = $item->total_realisasi;
-                } else {
-
-                    $target = $targets[$item->komoditas_id] ?? 0;
-                }
-
-
-                // =================================================
-                // Provinsi
-                // =================================================
+                // ================= PROVINSI =================
                 $provinsi = $provinsiRows
-                    ->where(
-                        'komoditas_id',
-                        $item->komoditas_id
-                    )
+                    ->where('komoditas_id', $item->komoditas_id)
                     ->map(
                         function ($p) use (
                             $tahun,
@@ -437,136 +415,93 @@ class DashboardController extends Controller
                             $kabupatenTargets
                         ) {
 
-                            $key =
-                                $p->komoditas_id . '-' .
-                                $p->provinsi_id;
+                            $key = $p->komoditas_id . '-' . $p->provinsi_id;
 
+                            $target = $tahun == 2025
+                                ? $p->total_realisasi
+                                : ($provinsiTargets[$key]->total_target ?? 0);
 
-                            // =====================================
-                            // Target provinsi
-                            // =====================================
-                            if ($tahun == 2025) {
-
-                                $target = $p->total_realisasi;
-                            } else {
-
-                                $target =
-                                    $provinsiTargets[$key]
-                                    ->total_target
-                                    ?? 0;
-                            }
-
-
-                            // =====================================
-                            // Kabupaten
-                            // =====================================
+                            // ================= KABUPATEN =================
                             $kabupaten = $kabupatenRows
-                                ->where(
-                                    'komoditas_id',
-                                    $p->komoditas_id
-                                )
-                                ->where(
-                                    'provinsi_id',
-                                    $p->provinsi_id
-                                )
+                                ->where('komoditas_id', $p->komoditas_id)
+                                ->where('provinsi_id', $p->provinsi_id)
                                 ->map(
-                                    function ($k) use (
-                                        $tahun,
-                                        $kabupatenTargets
-                                    ) {
+                                    function ($k) use ($tahun, $kabupatenTargets) {
 
                                         $key =
                                             $k->komoditas_id . '-' .
                                             $k->provinsi_id . '-' .
                                             $k->kabupaten_id;
 
-
-                                        // =========================
-                                        // Target kabupaten
-                                        // =========================
-                                        if ($tahun == 2025) {
-
-                                            $target =
-                                                $k->total_realisasi;
-                                        } else {
-
-                                            $target =
-                                                $kabupatenTargets[$key]
-                                                ->total_target
-                                                ?? 0;
-                                        }
-
+                                        $target = $tahun == 2025
+                                            ? $k->total_realisasi
+                                            : ($kabupatenTargets[$key]->total_target ?? 0);
 
                                         return [
                                             'kabupaten_id' => $k->kabupaten_id,
-                                            'kabupaten'    => $k->kabupaten->nama,
+                                            'kabupaten'    => $k->kabupaten->nama ?? '-',
                                             'target'       => $target,
                                             'realisasi'    => $k->total_realisasi,
                                             'progress'     => $this->calcProgress($k->total_realisasi, $target),
                                         ];
                                     }
                                 )
+                                ->sortBy('kabupaten')
                                 ->values();
 
-
                             return [
-                                'provinsi' =>
-                                $p->provinsi->nama,
-
-                                'target' =>
-                                $target,
-
-                                'realisasi' =>
-                                $p->total_realisasi,
-
-                                'progress' =>
-                                $this->calcProgress(
-                                    $p->total_realisasi,
-                                    $target
-                                ),
-
-                                'kabupaten' =>
-                                $kabupaten,
+                                'provinsi'  => $p->provinsi->nama ?? '-',
+                                'target'    => $target,
+                                'realisasi' => $p->total_realisasi,
+                                'progress'  => $this->calcProgress($p->total_realisasi, $target),
+                                'kabupaten' => $kabupaten,
                             ];
                         }
                     )
+                    ->sortBy('provinsi')
                     ->values();
 
-
-                // =================================================
-                // Return data komoditas
-                // =================================================
                 return [
-                    'komoditas_id' =>
-                    $item->komoditas_id,
-
-                    'komoditas' =>
-                    $item->komoditas->nama,
-
-                    'target' =>
-                    $target,
-
-                    'realisasi' =>
-                    $item->total_realisasi,
-
-                    'progress' =>
-                    $this->calcProgress(
-                        $item->total_realisasi,
-                        $target
-                    ),
-
-                    'provinsi' =>
-                    $provinsi,
+                    'komoditas_id' => $item->komoditas_id,
+                    'komoditas'    => $item->komoditas->nama ?? '-',
+                    'target'       => $target,
+                    'realisasi'    => $item->total_realisasi,
+                    'progress'     => $this->calcProgress($item->total_realisasi, $target),
+                    'provinsi'     => $provinsi,
                 ];
             }
         );
-
 
         return [
             $rows,
             $realisasiTable,
             $targets
         ];
+    }
+
+
+    // ============================================================
+    // Gabungkan baris realisasi dengan target.
+    // Baris yang belum ada realisasinya diisi 0.
+    // ============================================================
+    private function lengkapiBaris($realisasiRows, $targetRows, array $kolom)
+    {
+        $buatKey = fn($item) => collect($kolom)
+            ->map(fn($k) => $item->{$k})
+            ->implode('-');
+
+        $hasil = $realisasiRows->keyBy($buatKey);
+
+        foreach ($targetRows as $target) {
+            $key = $buatKey($target);
+
+            if (!$hasil->has($key)) {
+                $target->total_realisasi = 0;
+                $hasil->put($key, $target);
+            }
+        }
+
+        return $hasil->sortBy('komoditas_id')->values();
     }
 
 
