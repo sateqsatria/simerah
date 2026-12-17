@@ -114,4 +114,10 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    // login attempt
+    'login_throttle' => [
+        'max_attempts' => (int) env('LOGIN_MAX_ATTEMPTS', 5),
+        'decay_seconds' => (int) env('LOGIN_LOCKOUT_MINUTES', 5) * 60,
+    ],
+
 ];

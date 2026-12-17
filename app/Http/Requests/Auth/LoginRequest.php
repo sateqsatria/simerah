@@ -84,35 +84,6 @@ class LoginRequest extends FormRequest
                 },
             ],
         ];
-
-        // return [
-        //     'email' => ['required', 'string', 'email'],
-        //     'password' => ['required', 'string'],
-
-        // 'g-recaptcha-response' => [
-        //     'required',
-        //     function ($attribute, $value, $fail) {
-        //         try {
-        //             $response = Http::asForm()
-        //                 ->timeout(10)
-        //                 ->post('https://www.google.com/recaptcha/api/siteverify', [
-        //                     'secret' => config('services.recaptcha.secret_key'),
-        //                     'response' => $value,
-        //                     'remoteip' => request()->ip(),
-        //                 ]);
-
-        //             if (
-        //                 !$response->successful() ||
-        //                 !$response->json('success')
-        //             ) {
-        //                 $fail('Verifikasi CAPTCHA gagal. Silakan coba kembali.');
-        //             }
-        //         } catch (\Throwable $e) {
-        //             $fail('Tidak dapat menghubungi server CAPTCHA. Silakan coba kembali.');
-        //         }
-        //     },
-        // ],
-        // ];
     }
 
     /**
@@ -124,42 +95,54 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
+        $decaySeconds = (int) config('auth.login_throttle.decay_seconds', 300);
+
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+            // Tambah hitungan gagal dengan masa tunggu sesuai konfigurasi (300 detik = 5 menit)
+            RateLimiter::hit($this->throttleKey(), $decaySeconds);
+
+            $maxAttempts = (int) config('auth.login_throttle.max_attempts', 5);
+            $remaining = RateLimiter::remaining($this->throttleKey(), $maxAttempts);
+
+            // Jika percobaan ke-5 baru saja gagal, langsung tampilkan pesan lockout
+            if ($remaining <= 0) {
+                $this->ensureIsNotRateLimited();
+            }
 
             throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
+                'email' => "Email atau kata sandi salah. Sisa percobaan: {$remaining} kali.",
             ]);
         }
 
+        // Reset hitungan gagal saat login berhasil
         RateLimiter::clear($this->throttleKey());
     }
 
     /**
-     * Ensure the login request is not rate limited.
+     * Pastikan request login belum melewati batas maksimum percobaan.
      *
-     * @throws ValidationException
+     * @throws \Illuminate\Validation\ValidationException
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $maxAttempts = (int) config('auth.login_throttle.max_attempts', 5);
+
+        if (! RateLimiter::tooManyAttempts($this->throttleKey(), $maxAttempts)) {
             return;
         }
 
         event(new Lockout($this));
 
         $seconds = RateLimiter::availableIn($this->throttleKey());
+        $minutes = (int) ceil($seconds / 60);
 
         throw ValidationException::withMessages([
-            'email' => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+            'email' => "Terlalu banyak percobaan login gagal. Akun dikunci sementara, silakan coba lagi dalam {$minutes} menit ({$seconds} detik).",
         ]);
     }
 
     /**
-     * Get the rate limiting throttle key for the request.
+     * Kunci unik berdasarkan kombinasi email dan alamat IP.
      */
     public function throttleKey(): string
     {

@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Illuminate\Validation\Rules\Password;
 
 class UserController extends Controller
 {
@@ -28,48 +29,48 @@ class UserController extends Controller
         return view('users.index', compact('users', 'roles', 'direktorats'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request)
     {
         $validated = $request->validate([
             'name'          => ['required', 'string', 'max:255'],
             'email'         => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password'      => ['required', 'string', 'min:8'],
             'role_id'       => ['required', 'exists:roles,id'],
-            'direktorat_id' => ['nullable', 'required_if:role_id,2', 'exists:direktorats,id'],
+            'direktorat_id' => ['nullable', 'exists:direktorats,id'],
+            'password'      => ['required', 'confirmed', Password::defaults()],
         ], [
-            'direktorat_id.required_if' => 'Direktorat wajib dipilih untuk role Admin Direktorat.',
+            'password.required'  => 'Kata sandi wajib diisi.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+            'password.min'       => 'Kata sandi minimal 8 karakter.',
         ]);
 
-        $validated['password'] = Hash::make($validated['password']);
+        User::create([
+            'name'          => $validated['name'],
+            'email'         => $validated['email'],
+            'role_id'       => $validated['role_id'],
+            'direktorat_id' => $validated['direktorat_id'] ?? null,
+            'password'      => Hash::make($validated['password']),
+        ]);
 
-        User::create($validated);
-
-        return redirect()->route('users.index')
-            ->with('success', 'Akun pengguna berhasil dibuat.');
+        return redirect()->route('users.index')->with('success', 'Pengguna berhasil ditambahkan.');
     }
 
-    public function update(Request $request, User $user): RedirectResponse
+    public function updatePassword(Request $request)
     {
         $validated = $request->validate([
-            'name'          => ['required', 'string', 'max:255'],
-            'email'         => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->getKey())],
-            'password'      => ['nullable', 'string', 'min:8'],
-            'role_id'       => ['required', 'exists:roles,id'],
-            'direktorat_id' => ['nullable', 'required_if:role_id,2', 'exists:direktorats,id'],
+            // Verifikasi langsung ke hash password user yang sedang login
+            'current_password' => ['required', 'current_password'],
+            'password'         => ['required', 'confirmed', 'different:current_password', Password::defaults()],
         ], [
-            'direktorat_id.required_if' => 'Direktorat wajib dipilih untuk role Admin Direktorat.',
+            'current_password.current_password' => 'Kata sandi saat ini salah.',
+            'password.different'                => 'Kata sandi baru harus berbeda dari kata sandi lama.',
+            'password.confirmed'                => 'Konfirmasi kata sandi baru tidak cocok.',
         ]);
 
-        if (!empty($validated['password'])) {
-            $validated['password'] = Hash::make($validated['password']);
-        } else {
-            unset($validated['password']);
-        }
+        $request->user()->update([
+            'password' => Hash::make($validated['password']),
+        ]);
 
-        $user->update($validated);
-
-        return redirect()->route('users.index')
-            ->with('success', 'Data pengguna berhasil diperbarui.');
+        return back()->with('status', 'password-updated');
     }
 
     public function destroy(User $user): RedirectResponse

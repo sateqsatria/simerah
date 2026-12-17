@@ -1,34 +1,3 @@
-{{-- <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Profile') }}
-        </h2>
-    </x-slot>
-
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
-                <div class="max-w-xl">
-                    @include('profile.partials.update-profile-information-form')
-                </div>
-            </div>
-
-            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
-                <div class="max-w-xl">
-                    @include('profile.partials.update-password-form')
-                </div>
-            </div>
-
-            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
-                <div class="max-w-xl">
-                    @include('profile.partials.delete-user-form')
-                </div>
-            </div>
-        </div>
-    </div>
-</x-app-layout> --}}
-
-
 @extends('layouts.app')
 
 @section('title', 'Profile')
@@ -165,6 +134,23 @@
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
+                {{-- Password Strength Indicator --}}
+                <div id="password-strength-container" class="mt-3 hidden">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-gray-600">
+                            Kekuatan Password
+                        </span>
+                        <span id="password-strength-text" class="text-xs font-semibold">
+                        </span>
+                    </div>
+
+                    <div class="flex gap-1.5">
+                        <div id="strength-bar-1" class="h-1.5 flex-1 rounded-full bg-gray-200 transition-all"></div>
+                        <div id="strength-bar-2" class="h-1.5 flex-1 rounded-full bg-gray-200 transition-all"></div>
+                        <div id="strength-bar-3" class="h-1.5 flex-1 rounded-full bg-gray-200 transition-all"></div>
+                        <div id="strength-bar-4" class="h-1.5 flex-1 rounded-full bg-gray-200 transition-all"></div>
+                    </div>
+                </div>
 
                 {{-- Konfirmasi Password Baru --}}
                 <div>
@@ -254,5 +240,92 @@
             `;
             }
         }
+    </script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const passwordInput = document.getElementById('password');
+
+            const strengthContainer = document.getElementById('password-strength-container');
+            const strengthText = document.getElementById('password-strength-text');
+
+            const bars = [
+                document.getElementById('strength-bar-1'),
+                document.getElementById('strength-bar-2'),
+                document.getElementById('strength-bar-3'),
+                document.getElementById('strength-bar-4')
+            ];
+
+            const colors = {
+                weak: {
+                    bar: 'bg-red-500',
+                    text: 'text-red-600',
+                    label: 'Weak'
+                },
+                medium: {
+                    bar: 'bg-yellow-500',
+                    text: 'text-yellow-600',
+                    label: 'Medium'
+                },
+                strong: {
+                    bar: 'bg-green-500',
+                    text: 'text-green-600',
+                    label: 'Strong'
+                }
+            };
+
+            passwordInput.addEventListener('input', function() {
+                const password = this.value;
+
+                // Password kosong: sembunyikan indikator
+                if (password.length === 0) {
+                    strengthContainer.classList.add('hidden');
+                    return;
+                }
+
+                strengthContainer.classList.remove('hidden');
+
+                let score = 0;
+
+                // Kriteria kekuatan password
+                if (password.length >= 8) score++;
+                if (/[a-z]/.test(password)) score++;
+                if (/[A-Z]/.test(password)) score++;
+                if (/[0-9]/.test(password)) score++;
+                if (/[^a-zA-Z0-9]/.test(password)) score++;
+
+                let strength;
+
+                if (score <= 2) {
+                    strength = colors.weak;
+                } else if (score <= 4) {
+                    strength = colors.medium;
+                } else {
+                    strength = colors.strong;
+                }
+
+                // Tentukan jumlah bar yang aktif
+                let activeBars = 1;
+
+                if (score >= 3) activeBars = 2;
+                if (score >= 4) activeBars = 3;
+                if (score === 5) activeBars = 4;
+
+                // Update warna bar
+                bars.forEach((bar, index) => {
+                    bar.className = 'h-1.5 flex-1 rounded-full transition-all';
+
+                    if (index < activeBars) {
+                        bar.classList.add(strength.bar);
+                    } else {
+                        bar.classList.add('bg-gray-200');
+                    }
+                });
+
+                // Update teks status
+                strengthText.textContent = strength.label;
+                strengthText.className = 'text-xs font-semibold ' + strength.text;
+            });
+        });
     </script>
 @endsection

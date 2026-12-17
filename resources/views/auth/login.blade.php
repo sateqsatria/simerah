@@ -164,6 +164,12 @@
                             </p>
                         @enderror
 
+                        @error('email')
+                            <div class="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                                {{ $message }}
+                            </div>
+                        @enderror
+
                         <!-- Button -->
                         <button type="submit"
                             class="mt-10 h-14 w-full rounded-full bg-[#2E7D32] text-lg font-semibold text-white transition hover:bg-green-800">
